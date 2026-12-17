@@ -6,7 +6,7 @@
 import { ITEMS, LEVEL_NAMES, LEVEL_ORDER, type Level } from '../game/gameItems';
 import type { Connection } from '../game/personality';
 import type { Story } from './story';
-import type { LiteraryStory } from './remote';
+import { deleteStory, fetchStories, loadPlayer, pushStory, type LiteraryStory } from './remote';
 import { plain } from './marker';
 
 export interface StoryArticle {
@@ -27,6 +27,8 @@ export interface StoryArticle {
 }
 
 const KEY = 'kesher:stories:v1';
+/** Ids the cloud already holds: a story missing there later was removed on another device. */
+const SYNCED = 'kesher:stories:synced:v1';
 export const STORY_LIMIT = 12;
 
 export function storyToArticle(story: Story, lit: LiteraryStory | null, path: number[], conns: Connection[], now = new Date()): StoryArticle {
@@ -63,16 +65,51 @@ export function loadStories(): StoryArticle[] {
   }
 }
 
-/** Newest first; the same chain in the same version replaces its earlier copy. */
+const write = (list: StoryArticle[]) => {
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* storage full or blocked: the sheet still shows */ }
+};
+const syncedIds = (): Set<string> => {
+  try { const a = JSON.parse(localStorage.getItem(SYNCED) ?? '[]'); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); }
+};
+const markSynced = (ids: Iterable<string>) => {
+  try { localStorage.setItem(SYNCED, JSON.stringify([...ids])); } catch { /* blocked */ }
+};
+
+/** Newest first; the same chain in the same version replaces its earlier copy. Sent to the cloud when there is a player. */
 export function saveStory(a: StoryArticle): StoryArticle[] {
   const list = [a, ...loadStories().filter(s => s.id !== a.id)].slice(0, STORY_LIMIT);
-  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* storage full or blocked: the sheet still shows */ }
+  write(list);
+  const player = loadPlayer();
+  if (player) void pushStory(player, a).then(ok => { if (ok) markSynced(syncedIds().add(a.id)); });
   return list;
 }
 
 export function removeStory(id: string): StoryArticle[] {
   const list = loadStories().filter(s => s.id !== id);
-  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* blocked */ }
+  write(list);
+  const player = loadPlayer();
+  if (player) void deleteStory(player, id);
+  return list;
+}
+
+/**
+ * Brings this device and the cloud to the same list. Stories the cloud holds arrive here; stories
+ * saved here before there was a player (or offline) are sent; a story the cloud once held and no
+ * longer does was removed on another device, and goes here too. Null: no player, or offline.
+ */
+export async function syncStories(): Promise<StoryArticle[] | null> {
+  const player = loadPlayer();
+  if (!player) return null;
+  const rows = await fetchStories(player);
+  if (!rows) return null;
+  const remote = rows.filter(valid);
+  const known = syncedIds();
+  const remoteIds = new Set(remote.map(s => s.id));
+  const fresh = loadStories().filter(s => !remoteIds.has(s.id) && !known.has(s.id));
+  const list = [...remote, ...fresh].sort((x, y) => y.at.localeCompare(x.at)).slice(0, STORY_LIMIT);
+  write(list);
+  const sent = await Promise.all(fresh.filter(s => list.includes(s)).map(async s => ((await pushStory(player, s)) ? s.id : null)));
+  markSynced([...remoteIds, ...sent.filter((x): x is string => !!x)]);
   return list;
 }
 

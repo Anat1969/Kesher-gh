@@ -278,6 +278,13 @@
 /* One A4 sheet, the content fitted inside the frame (src/lib/sheetFit.ts), never cut. */
 .article-sheet { overflow: hidden; }
 .article-sheet.is-a4 { aspect-ratio: 210 / 297; }
+/* The file is always the wide layout (two columns, title block beside the lines), from a phone too. */
+.article-sheet.is-a4 .sheet-frame { padding: 2rem; }
+.article-sheet.is-a4 .sheet-brand { display: block; }
+.article-sheet.is-a4 .sheet-title { font-size: 2.6rem; }
+.article-sheet.is-a4 .sheet-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.article-sheet.is-a4 .sheet-foot { grid-template-columns: minmax(0, 1fr) auto; }
+.article-sheet.is-a4 .sheet-block { width: 260px; }
 @media print {
   @page { size: A4; margin: 10mm; }
   header.fixed, .no-print, ai-menu { display: none !important; }

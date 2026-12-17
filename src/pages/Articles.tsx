@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ITEMS, LEVEL_NAMES, LEVEL_ORDER, levelColor, type Level } from '../game/gameItems';
@@ -9,7 +9,8 @@ import { LEXICON } from '../game/lexicon';
 import { SONS, STANDING } from '../game/sons';
 import ArticleSheet from '../components/ArticleSheet';
 import StorySheet from '../components/StorySheet';
-import { loadStories, removeStory } from '../lib/storyArticles';
+import { loadStories, removeStory, syncStories } from '../lib/storyArticles';
+import { loadPlayer } from '../lib/remote';
 import { TOPICS, type ArticleTopic } from '../lib/articleTopics';
 import Glyph from '../components/Glyph';
 import Rich from '../components/Rich';
@@ -312,6 +313,16 @@ function makeArticle(): Article {
 export default function Articles() {
   const [topic, setTopic] = useState<ArticleTopic | 'all'>(() => (typeof location !== 'undefined' && location.hash === '#story' ? 'story' : 'all'));
   const [stories, setStories] = useState(loadStories);
+  const [cloud, setCloud] = useState<'none' | 'wait' | 'ok' | 'off'>(() => (loadPlayer() ? 'wait' : 'none'));
+  // The same stories on every device of this player.
+  useEffect(() => {
+    let live = true;
+    void syncStories().then(list => {
+      if (!live) return;
+      if (list) { setStories(list); setCloud('ok'); } else if (loadPlayer()) setCloud('off');
+    });
+    return () => { live = false; };
+  }, []);
   const [made, setMade] = useState<Article | null>(null);
   const list = useMemo(() => ARTICLES.filter(a => topic === 'all' || a.topic === topic), [topic]);
 
@@ -378,6 +389,12 @@ export default function Articles() {
                 {stories.length > 0
                   ? <>סיפורי השרשרת ששמרתם: <mark className="hl">כל סיפור גיליון A4 אחד</mark>, מוכן להורדה.</>
                   : <>עוד אין כאן סיפורים. בסוף משחק, ב"סיפור השרשרת", לוחצים <mark className="hl">שמירה ככתבה</mark>.</>}
+              </p>
+              <p className="label-mono mt-2">
+                {cloud === 'ok' && 'מסונכרן עם קוד השחקן: אותם סיפורים בטלפון ובמחשב.'}
+                {cloud === 'wait' && 'בודק מה שמור בענן…'}
+                {cloud === 'off' && 'אין חיבור לענן כרגע. הסיפורים שמורים במכשיר הזה, ויסונכרנו בכניסה הבאה.'}
+                {cloud === 'none' && <>שמור במכשיר הזה בלבד. כדי לראות את הסיפורים גם במכשיר אחר, <Link to="/scores" className="underline underline-offset-4">בוחרים כינוי בדף הלמידה</Link>.</>}
               </p>
               {stories.length === 0 && <Link to="/" className="btn btn-primary mt-4 inline-flex h-12 items-center px-6 text-base">למשחק</Link>}
             </div>
