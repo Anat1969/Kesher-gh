@@ -142,6 +142,15 @@
   Fails soft; without a player the stories stay on the device and the page says so.
 - The PDF is always the wide layout (17.12.2026): the off-screen copy carries `.is-a4`, and `.article-sheet.is-a4 .sheet-*` rules
   in `src/index.css` force two columns and the title block beside the lines, so a file saved from a phone equals one from a desktop.
+- Numbered outputs, download all, new outputs (17.12.2026, owner: "הצורך בהורדה של הקבצים, וכפתור שמוריד גם את הכל ... למספר את
+  התוצרים ... ליצור תוצרים חדשים מחומר חדש"): every sheet on `/articles` has one number, its position in one list: the six fixed
+  articles, then what the player made in the order it was made (`src/lib/outputs.ts`: `FIXED_COUNT`, `sheetNo`, `mineList`; a test
+  renders the page and fails if `FIXED_COUNT` drifts). The number shows in the sheet header, the title block (`07/09`) and the file name,
+  on every tab and on the results screen. "הורדת הכול" (top of the page, `downloadSheets` in `src/lib/sheetPdf.ts`) saves one PDF, one
+  A4 page per sheet in that order; all sheets always stay in the page (a tab only hides them), so it holds everything whatever tab is
+  open; progress "גיליון 3 מתוך 9", and on failure the text points to the per-sheet download. "יצירת כתבה" now adds a new numbered
+  sheet (a new pair, stored as `kesher:made:v1`, up to 12, rebuilt from the game's readings, removable); "כתבה חדשה" adds another.
+  A sheet's `data-fit-min` (stories 0.5) is read by the PDF code, so single and all-in-one downloads fit the same way.
 - Grids that hold long text need `grid-cols-[minmax(0,1fr)]`, or mobile scrolls sideways.
 
 ## תעודת DNA (03.11.2026)

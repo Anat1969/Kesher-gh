@@ -10,6 +10,7 @@ import Glyph from './Glyph';
 import Rich from './Rich';
 import StorySheet from './StorySheet';
 import { saveStory, storyToArticle, type StoryArticle } from '../lib/storyArticles';
+import { loadMade, mineList, sheetNo, totalSheets } from '../lib/outputs';
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -26,7 +27,7 @@ export default function StoryCard({ path, directConns }: { path: number[]; direc
   const [lit, setLit] = useState<Lit>({ state: 'idle' });
   const [speaking, setSpeaking] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [saved, setSaved] = useState<{ article: StoryArticle; count: number } | null>(null);
+  const [saved, setSaved] = useState<{ article: StoryArticle; no: number; of: number } | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
@@ -63,7 +64,9 @@ export default function StoryCard({ path, directConns }: { path: number[]; direc
   const saveAsArticle = () => {
     const article = storyToArticle(story, showsLit && lit.state === 'ok' ? lit.story : null, path, directConns);
     const list = saveStory(article);
-    setSaved({ article, count: list.length });
+    // The sheet carries the number it has on the articles page, among everything the player made.
+    const mine = mineList(loadMade(), list);
+    setSaved({ article, no: sheetNo(mine.findIndex(m => m.kind === 'story' && m.story.id === article.id)), of: totalSheets(mine.length) });
     requestAnimationFrame(() => sheetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
@@ -146,7 +149,7 @@ export default function StoryCard({ path, directConns }: { path: number[]; direc
             <mark className="hl">הסיפור נשמר ככתבה</mark>, גיליון A4 אחד. ההורדה בתחתית הגיליון, והוא מחכה גם ב
             <Link to="/articles#story" className="underline underline-offset-4">כתבות, "הסיפורים שלי"</Link>.
           </p>
-          <StorySheet story={saved.article} no={1} of={saved.count} printable={false} />
+          <StorySheet story={saved.article} no={saved.no} of={saved.of} printable={false} />
         </div>
       )}
     </section>
