@@ -129,6 +129,12 @@
   `src/lib/sheetFit.ts` shrinks the content (zoom, 3% steps, down to 70%) until it fits the frame, on paint and for print;
   "הורדה כ-PDF" (`src/lib/sheetPdf.ts`, html-to-image + jsPDF, loaded only on click, kept out of the precache) saves the sheet
   as one A4 page drawn by the browser itself, so Hebrew stays right. "הדפסה" stays as the second button.
+- Story as an article (17.12.2026, "תאפשר גם שמירה שלה ככתבה להורדה בA4 דף אחד"): "שמירה ככתבה" in the story of the chain
+  (`StoryCard`) keeps the story on screen (the game's own or the literary one) as one A4 sheet (`src/components/StorySheet.tsx`
+  on `ArticleSheet`: the chain is the figure, the credit line says who wrote it), shown at once with "הורדה כ-PDF", and stored
+  in localStorage (`src/lib/storyArticles.ts`, up to 12) under "הסיפורים שלי" on `/articles` (`/articles#story`). A long story may
+  shrink to 50% to stay on one page. PDF file names stay ASCII (a Hebrew name was dropped by the browser). Each sheet prints itself
+  (`data-printing`), so sheets need no numbered print rules.
 - Grids that hold long text need `grid-cols-[minmax(0,1fr)]`, or mobile scrolls sideways.
 
 ## תעודת DNA (03.11.2026)

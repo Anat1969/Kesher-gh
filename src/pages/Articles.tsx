@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ITEMS, LEVEL_NAMES, LEVEL_ORDER, levelColor, type Level } from '../game/gameItems';
 import { evaluate, readingsFor, secretEntries, type Reading } from '../game/evaluator';
@@ -7,6 +8,8 @@ import { RELATION_GROUPS } from '../game/relationTypes';
 import { LEXICON } from '../game/lexicon';
 import { SONS, STANDING } from '../game/sons';
 import ArticleSheet from '../components/ArticleSheet';
+import StorySheet from '../components/StorySheet';
+import { loadStories, removeStory } from '../lib/storyArticles';
 import { TOPICS, type ArticleTopic } from '../lib/articleTopics';
 import Glyph from '../components/Glyph';
 import Rich from '../components/Rich';
@@ -307,17 +310,10 @@ function makeArticle(): Article {
 }
 
 export default function Articles() {
-  const [topic, setTopic] = useState<ArticleTopic | 'all'>('all');
+  const [topic, setTopic] = useState<ArticleTopic | 'all'>(() => (typeof location !== 'undefined' && location.hash === '#story' ? 'story' : 'all'));
+  const [stories, setStories] = useState(loadStories);
   const [made, setMade] = useState<Article | null>(null);
   const list = useMemo(() => ARTICLES.filter(a => topic === 'all' || a.topic === topic), [topic]);
-
-  /** Prints one sheet: every other sheet is hidden for the print. */
-  const print = (no: number) => {
-    document.body.dataset.printSheet = String(no);
-    const done = () => { delete document.body.dataset.printSheet; window.removeEventListener('afterprint', done); };
-    window.addEventListener('afterprint', done);
-    window.print();
-  };
 
   return (
     <main className="mx-auto max-w-[900px] px-4 pb-20 pt-10 md:pt-16">
@@ -330,7 +326,7 @@ export default function Articles() {
       </header>
 
       <div className="no-print sticky top-[calc(var(--bar-h)+env(safe-area-inset-top))] z-10 -mx-4 mt-10 bg-background/90 px-4 py-3 backdrop-blur">
-        <div role="tablist" aria-label="נושא" className="grid grid-cols-4 gap-1.5">
+        <div role="tablist" aria-label="נושא" className="grid grid-cols-5 gap-1.5">
           {([{ id: 'all', label: 'הכול', short: 'הכול' }, ...TOPICS] as { id: ArticleTopic | 'all'; label: string; short: string }[]).map(t => (
             <button key={t.id} role="tab" aria-selected={topic === t.id} onClick={() => setTopic(t.id)}
               className={`btn h-11 text-sm ${topic === t.id ? 'btn-primary' : 'btn-ghost'}`}>
@@ -338,7 +334,7 @@ export default function Articles() {
             </button>
           ))}
         </div>
-        <p className="label-mono mt-2">{topic === 'all' ? `${ARTICLES.length} כתבות, כל אחת גיליון A4` : TOPICS.find(t => t.id === topic)?.lead}</p>
+        <p className="label-mono mt-2">{topic === 'all' ? `${ARTICLES.length + stories.length} כתבות, כל אחת גיליון A4` : TOPICS.find(t => t.id === topic)?.lead}</p>
       </div>
 
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-10">
@@ -348,7 +344,7 @@ export default function Articles() {
           return (
             <motion.div key={a.title} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: EASE }}>
               <ArticleSheet no={no} of={ARTICLES.length} topic={a.topic} title={a.title} insight={a.insight} quote={a.quote}
-                body={a.body} figure={<Fig />} figureCaption={a.figureCaption} lines={a.lines} onPrint={() => print(no)} />
+                body={a.body} figure={<Fig />} figureCaption={a.figureCaption} lines={a.lines} />
             </motion.div>
           );
         })}
@@ -368,10 +364,26 @@ export default function Articles() {
               const Fig = made.figure;
               return (
                 <ArticleSheet no={ARTICLES.length + 1} of={ARTICLES.length + 1} topic={made.topic} title={made.title} insight={made.insight}
-                  quote={made.quote} body={made.body} figure={<Fig />} figureCaption={made.figureCaption} lines={made.lines}
-                  onPrint={() => print(ARTICLES.length + 1)} />
+                  quote={made.quote} body={made.body} figure={<Fig />} figureCaption={made.figureCaption} lines={made.lines} />
               );
             })()}
+          </section>
+        )}
+
+        {(topic === 'all' || topic === 'story') && (stories.length > 0 || topic === 'story') && (
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-10" aria-label="הסיפורים שלי">
+            <div className="no-print border-t border-foreground/80 pt-5">
+              <p className="label-mono">הסיפורים שלי</p>
+              <p className="mt-1 text-lg font-light">
+                {stories.length > 0
+                  ? <>סיפורי השרשרת ששמרתם: <mark className="hl">כל סיפור גיליון A4 אחד</mark>, מוכן להורדה.</>
+                  : <>עוד אין כאן סיפורים. בסוף משחק, ב"סיפור השרשרת", לוחצים <mark className="hl">שמירה ככתבה</mark>.</>}
+              </p>
+              {stories.length === 0 && <Link to="/" className="btn btn-primary mt-4 inline-flex h-12 items-center px-6 text-base">למשחק</Link>}
+            </div>
+            {stories.map((s, i) => (
+              <StorySheet key={s.id} story={s} no={i + 1} of={stories.length} onRemove={() => setStories(removeStory(s.id))} />
+            ))}
           </section>
         )}
       </div>

@@ -284,16 +284,5 @@
   body { background: #fff !important; }
   body > div, #root > div { padding-top: 0 !important; }
   .article-sheet { box-shadow: none; aspect-ratio: auto; height: 277mm; break-after: page; padding: 0; }
-  body[data-print-sheet="1"] .article-sheet:not([data-sheet="1"]) { display: none; }
-  body[data-print-sheet="2"] .article-sheet:not([data-sheet="2"]) { display: none; }
-  body[data-print-sheet="3"] .article-sheet:not([data-sheet="3"]) { display: none; }
-  body[data-print-sheet="4"] .article-sheet:not([data-sheet="4"]) { display: none; }
-  body[data-print-sheet="5"] .article-sheet:not([data-sheet="5"]) { display: none; }
-  body[data-print-sheet="6"] .article-sheet:not([data-sheet="6"]) { display: none; }
-  body[data-print-sheet="7"] .article-sheet:not([data-sheet="7"]) { display: none; }
-  body[data-print-sheet="8"] .article-sheet:not([data-sheet="8"]) { display: none; }
-  body[data-print-sheet="9"] .article-sheet:not([data-sheet="9"]) { display: none; }
-  body[data-print-sheet="10"] .article-sheet:not([data-sheet="10"]) { display: none; }
-  body[data-print-sheet="11"] .article-sheet:not([data-sheet="11"]) { display: none; }
-  body[data-print-sheet="12"] .article-sheet:not([data-sheet="12"]) { display: none; }
+  body[data-print-sheet] .article-sheet:not([data-printing]) { display: none; }
 }
