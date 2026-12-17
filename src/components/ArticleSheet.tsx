@@ -66,7 +66,7 @@ export default function ArticleSheet(p: ArticleProps) {
     setSaving('busy');
     try {
       const { downloadSheet } = await import('../lib/sheetPdf');
-      await downloadSheet(ref.current, p.fileName ?? `kesher-${pad2(p.no)}.pdf`, p.fitMin);
+      await downloadSheet(ref.current, p.fileName ?? `kesher-${pad2(p.no)}.pdf`);
       setSaving('idle');
     } catch {
       setSaving('error');
@@ -89,7 +89,7 @@ export default function ArticleSheet(p: ArticleProps) {
   };
 
   return (
-    <article ref={ref} className="article-sheet" data-sheet={p.no} aria-label={p.title}>
+    <article ref={ref} className="article-sheet" data-sheet={p.no} data-fit-min={p.fitMin} aria-label={p.title}>
       <div className="sheet-frame flex h-full flex-col border border-foreground/70 p-5 sm:p-8">
         <header className="flex items-baseline justify-between gap-4 border-b border-foreground/70 pb-3">
           <p className="label-mono">{topic.label} · גיליון <span className="num-mono">{pad2(p.no)}</span></p>

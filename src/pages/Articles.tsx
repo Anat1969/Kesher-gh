@@ -10,6 +10,7 @@ import { SONS, STANDING } from '../game/sons';
 import ArticleSheet from '../components/ArticleSheet';
 import StorySheet from '../components/StorySheet';
 import { loadStories, removeStory, syncStories } from '../lib/storyArticles';
+import { addMade, loadMade, mineList, pairKey, removeMade, sheetNo, totalSheets } from '../lib/outputs';
 import { loadPlayer } from '../lib/remote';
 import { TOPICS, type ArticleTopic } from '../lib/articleTopics';
 import Glyph from '../components/Glyph';
@@ -271,49 +272,62 @@ const ARTICLES: Article[] = [
   },
 ];
 
-/** A new article from the pool: a random pair, read on every level the game knows. */
-function makeArticle(): Article {
-  for (let n = 0; n < 500; n++) {
+/** Whether a pair makes a good new article: read deeper than the surface, and not only through a third word. */
+const worthy = (a: number, b: number) => {
+  const top = readingsFor(a, b)[0];
+  return !!top && top.lv !== 'p' && top.key !== 'bridge';
+};
+
+/** A random pair for a new article that the player does not have yet, or null when none is left. */
+function randomPair(taken: Set<string>): [number, number] | null {
+  for (let n = 0; n < 800; n++) {
     const a = Math.floor(Math.random() * ITEMS.length), b = Math.floor(Math.random() * ITEMS.length);
-    if (a === b) continue;
-    const rs = readingsFor(a, b);
-    if (!rs[0] || rs[0].lv === 'p' || rs[0].key === 'bridge') continue;
-    const top = rs[0];
-    const others = rs.slice(1, 4);
-    return {
-      topic: 'creative',
-      title: `${ITEMS[a].l} ו${ITEMS[b].l}`,
-      insight: top.insight ? firstSentence(top.insight) : `**${strip(top.sub)}**.`,
-      quote: { text: LEXICON[a].par, who: `הפרדוקס של ${ITEMS[a].l}`, where: 'מתוך מילון המשחק' },
-      body: [
-        `**${ITEMS[a].l}**: ${LEXICON[a].essence} **${ITEMS[b].l}**: ${LEXICON[b].essence}`,
-        `הקריאה העמוקה: ${strip(top.sub)}. ${plain(top.why)}`,
-        others.length ? `קריאות נוספות: ${others.map(r => `${strip(r.sub)} (${LEVEL_NAMES[r.lv]})`).join(', ')}.` : 'לזוג הזה יש קריאה אחת בלבד.',
-      ],
-      figure: () => (
-        <div className="flex flex-col items-center gap-3">
-          <Pair a={a} b={b} label={`${LEVEL_NAMES[top.lv]} · ${strip(top.sub)}`} />
-          <ol className="w-full">
-            {rs.slice(0, 4).map(r => (
-              <li key={r.key} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2 border-b border-foreground/15 py-1 text-sm">
-                <span style={{ color: levelColor(r.lv) }}>{LEVEL_NAMES[r.lv]}</span>
-                <span>{strip(r.sub)}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ),
-      figureCaption: 'כל הקריאות שהמשחק מכיר לזוג הזה, מהעמוקה ביותר.',
-      lines: [`${ITEMS[a].l}, ${LEXICON[a].proc}`, strip(top.sub), `${ITEMS[b].l}, ${LEXICON[b].proc}`],
-    };
+    if (a !== b && !taken.has(pairKey(a, b)) && worthy(a, b)) return [a, b];
   }
-  return ARTICLES[0];
+  return null;
+}
+
+/** An article built from a pair: every reading the game knows for it, deepest first. */
+function articleFromPair(a: number, b: number): Article | null {
+  const rs = readingsFor(a, b);
+  if (!rs[0]) return null;
+  const top = rs[0];
+  const others = rs.slice(1, 4);
+  return {
+    topic: 'creative',
+    title: `${ITEMS[a].l} ו${ITEMS[b].l}`,
+    insight: top.insight ? firstSentence(top.insight) : `**${strip(top.sub)}**.`,
+    quote: { text: LEXICON[a].par, who: `הפרדוקס של ${ITEMS[a].l}`, where: 'מתוך מילון המשחק' },
+    body: [
+      `**${ITEMS[a].l}**: ${LEXICON[a].essence} **${ITEMS[b].l}**: ${LEXICON[b].essence}`,
+      `הקריאה העמוקה: ${strip(top.sub)}. ${plain(top.why)}`,
+      others.length ? `קריאות נוספות: ${others.map(r => `${strip(r.sub)} (${LEVEL_NAMES[r.lv]})`).join(', ')}.` : 'לזוג הזה יש קריאה אחת בלבד.',
+    ],
+    figure: () => (
+      <div className="flex flex-col items-center gap-3">
+        <Pair a={a} b={b} label={`${LEVEL_NAMES[top.lv]} · ${strip(top.sub)}`} />
+        <ol className="w-full">
+          {rs.slice(0, 4).map(r => (
+            <li key={r.key} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2 border-b border-foreground/15 py-1 text-sm">
+              <span style={{ color: levelColor(r.lv) }}>{LEVEL_NAMES[r.lv]}</span>
+              <span>{strip(r.sub)}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    ),
+    figureCaption: 'כל הקריאות שהמשחק מכיר לזוג הזה, מהעמוקה ביותר.',
+    lines: [`${ITEMS[a].l}, ${LEXICON[a].proc}`, strip(top.sub), `${ITEMS[b].l}, ${LEXICON[b].proc}`],
+  };
 }
 
 export default function Articles() {
   const [topic, setTopic] = useState<ArticleTopic | 'all'>(() => (typeof location !== 'undefined' && location.hash === '#story' ? 'story' : 'all'));
   const [stories, setStories] = useState(loadStories);
+  const [made, setMade] = useState(loadMade);
   const [cloud, setCloud] = useState<'none' | 'wait' | 'ok' | 'off'>(() => (loadPlayer() ? 'wait' : 'none'));
+  const [saving, setSaving] = useState<{ state: 'idle' } | { state: 'busy'; done: number; total: number } | { state: 'error' }>({ state: 'idle' });
+
   // The same stories on every device of this player.
   useEffect(() => {
     let live = true;
@@ -323,8 +337,32 @@ export default function Articles() {
     });
     return () => { live = false; };
   }, []);
-  const [made, setMade] = useState<Article | null>(null);
-  const list = useMemo(() => ARTICLES.filter(a => topic === 'all' || a.topic === topic), [topic]);
+
+  // Everything the player made, in the order it is numbered.
+  const mine = useMemo(() => mineList(made, stories), [made, stories]);
+  const total = totalSheets(mine.length);
+  const madeArticles = useMemo(() => new Map(made.map(m => [pairKey(m.a, m.b), articleFromPair(m.a, m.b)])), [made]);
+  const show = (t: ArticleTopic) => topic === 'all' || topic === t;
+  const none = new Set(made.map(m => pairKey(m.a, m.b)));
+
+  /** A new article from a new pair: it joins the numbered list, as one more A4 sheet. */
+  const create = () => {
+    const pair = randomPair(none);
+    if (pair) setMade(addMade(pair[0], pair[1]));
+  };
+
+  const downloadAll = async () => {
+    if (saving.state === 'busy') return;
+    const sheets = [...document.querySelectorAll<HTMLElement>('.article-sheet')].sort((x, y) => Number(x.dataset.sheet) - Number(y.dataset.sheet));
+    setSaving({ state: 'busy', done: 0, total: sheets.length });
+    try {
+      const { downloadSheets } = await import('../lib/sheetPdf');
+      await downloadSheets(sheets, `kesher-all-${new Date().toISOString().slice(0, 10)}.pdf`, (done, count) => setSaving({ state: 'busy', done, total: count }));
+      setSaving({ state: 'idle' });
+    } catch {
+      setSaving({ state: 'error' });
+    }
+  };
 
   return (
     <main className="mx-auto max-w-[900px] px-4 pb-20 pt-10 md:pt-16">
@@ -334,6 +372,13 @@ export default function Articles() {
         <p className="mt-6 text-xl font-light leading-relaxed text-foreground/80">
           שש כתבות על מה שקורה בראש כשמחברים שתי תמונות: <mark className="hl">למה זה מאמן חשיבה</mark>, אילו סוגי קשרים יש, ואיך נולד <mark className="hl">קשר יצירתי</mark>.
         </p>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <button type="button" onClick={downloadAll} disabled={saving.state === 'busy'} className="btn btn-primary h-12 px-6 text-base disabled:opacity-60">
+            {saving.state === 'busy' ? `מכין גיליון ${Math.min(saving.done + 1, saving.total)} מתוך ${saving.total}…` : `הורדת הכול, ${total} גיליונות`}
+          </button>
+          <span className="label-mono">קובץ PDF אחד, עמוד A4 לכל גיליון, לפי המספור.</span>
+        </div>
+        {saving.state === 'error' && <p className="label-mono mt-2">ההורדה נכשלה. אפשר להוריד כל גיליון בנפרד, בלחיצה על "הורדה כ-PDF" שלידו.</p>}
       </header>
 
       <div className="no-print sticky top-[calc(var(--bar-h)+env(safe-area-inset-top))] z-10 -mx-4 mt-10 bg-background/90 px-4 py-3 backdrop-blur">
@@ -345,64 +390,73 @@ export default function Articles() {
             </button>
           ))}
         </div>
-        <p className="label-mono mt-2">{topic === 'all' ? `${ARTICLES.length + stories.length} כתבות, כל אחת גיליון A4` : TOPICS.find(t => t.id === topic)?.lead}</p>
+        <p className="label-mono mt-2">{topic === 'all' ? `${total} כתבות, כל אחת גיליון A4` : TOPICS.find(t => t.id === topic)?.lead}</p>
       </div>
 
+      {/* Every sheet stays in the page (a hidden one is only not shown), so "download all" always has them all. */}
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-10">
-        {list.map(a => {
-          const no = ARTICLES.indexOf(a) + 1;
+        {ARTICLES.map((a, i) => {
           const Fig = a.figure;
           return (
-            <motion.div key={a.title} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: EASE }}>
-              <ArticleSheet no={no} of={ARTICLES.length} topic={a.topic} title={a.title} insight={a.insight} quote={a.quote}
+            <motion.div key={a.title} className={show(a.topic) ? '' : 'hidden'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: EASE }}>
+              <ArticleSheet no={i + 1} of={total} topic={a.topic} title={a.title} insight={a.insight} quote={a.quote}
                 body={a.body} figure={<Fig />} figureCaption={a.figureCaption} lines={a.lines} />
             </motion.div>
           );
         })}
 
-        {(topic === 'all' || topic === 'creative') && (
-          <section className="grid grid-cols-[minmax(0,1fr)] gap-4">
-            <div className="no-print flex flex-wrap items-center justify-between gap-3 border-t border-foreground/80 pt-5">
-              <div>
-                <p className="label-mono">כתבה מהמאגר</p>
-                <p className="mt-1 text-lg font-light">זוג אקראי מתוך {ITEMS.length} המילים, וכל מה שהמשחק יודע עליו.</p>
-              </div>
-              <button type="button" onClick={() => setMade(makeArticle())} className="btn btn-primary h-12 px-6 text-base">
-                {made ? 'כתבה חדשה' : 'יצירת כתבה'}
-              </button>
+        <section className={show('creative') ? 'grid grid-cols-[minmax(0,1fr)] gap-4' : 'hidden'}>
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 border-t border-foreground/80 pt-5">
+            <div>
+              <p className="label-mono">כתבה מהמאגר</p>
+              <p className="mt-1 text-lg font-light">זוג חדש מתוך {ITEMS.length} המילים, וכל מה שהמשחק יודע עליו. <mark className="hl">כל כתבה נוספת לרשימה</mark>, ממוספרת וניתנת להורדה.</p>
             </div>
-            {made && (() => {
-              const Fig = made.figure;
-              return (
-                <ArticleSheet no={ARTICLES.length + 1} of={ARTICLES.length + 1} topic={made.topic} title={made.title} insight={made.insight}
-                  quote={made.quote} body={made.body} figure={<Fig />} figureCaption={made.figureCaption} lines={made.lines} />
-              );
-            })()}
-          </section>
-        )}
+            <button type="button" onClick={create} className="btn btn-primary h-12 px-6 text-base">
+              {made.length > 0 ? 'כתבה חדשה' : 'יצירת כתבה'}
+            </button>
+          </div>
+        </section>
 
-        {(topic === 'all' || topic === 'story') && (stories.length > 0 || topic === 'story') && (
-          <section className="grid grid-cols-[minmax(0,1fr)] gap-10" aria-label="הסיפורים שלי">
-            <div className="no-print border-t border-foreground/80 pt-5">
-              <p className="label-mono">הסיפורים שלי</p>
-              <p className="mt-1 text-lg font-light">
-                {stories.length > 0
-                  ? <>סיפורי השרשרת ששמרתם: <mark className="hl">כל סיפור גיליון A4 אחד</mark>, מוכן להורדה.</>
-                  : <>עוד אין כאן סיפורים. בסוף משחק, ב"סיפור השרשרת", לוחצים <mark className="hl">שמירה ככתבה</mark>.</>}
-              </p>
-              <p className="label-mono mt-2">
-                {cloud === 'ok' && 'מסונכרן עם קוד השחקן: אותם סיפורים בטלפון ובמחשב.'}
-                {cloud === 'wait' && 'בודק מה שמור בענן…'}
-                {cloud === 'off' && 'אין חיבור לענן כרגע. הסיפורים שמורים במכשיר הזה, ויסונכרנו בכניסה הבאה.'}
-                {cloud === 'none' && <>שמור במכשיר הזה בלבד. כדי לראות את הסיפורים גם במכשיר אחר, <Link to="/scores" className="underline underline-offset-4">בוחרים כינוי בדף הלמידה</Link>.</>}
-              </p>
-              {stories.length === 0 && <Link to="/" className="btn btn-primary mt-4 inline-flex h-12 items-center px-6 text-base">למשחק</Link>}
+        {mine.map((m, i) => {
+          const no = sheetNo(i);
+          if (m.kind === 'made') {
+            const art = madeArticles.get(pairKey(m.made.a, m.made.b));
+            if (!art) return null;
+            const Fig = art.figure;
+            return (
+              <div key={`m-${pairKey(m.made.a, m.made.b)}`} className={show('creative') ? '' : 'hidden'}>
+                <ArticleSheet no={no} of={total} topic={art.topic} title={art.title} insight={art.insight} quote={art.quote}
+                  body={art.body} figure={<Fig />} figureCaption={art.figureCaption} lines={art.lines}
+                  credit={`נבנה מהקריאות של המשחק. נוצר ב-${new Date(m.at).toLocaleDateString('he-IL')}.`}
+                  fileName={`kesher-${String(no).padStart(2, '0')}-${m.made.a}-${m.made.b}.pdf`}
+                  onRemove={() => setMade(removeMade(m.made.a, m.made.b))} />
+              </div>
+            );
+          }
+          return (
+            <div key={`s-${m.story.id}`} className={show('story') ? '' : 'hidden'}>
+              <StorySheet story={m.story} no={no} of={total} onRemove={() => setStories(removeStory(m.story.id))} />
             </div>
-            {stories.map((s, i) => (
-              <StorySheet key={s.id} story={s} no={i + 1} of={stories.length} onRemove={() => setStories(removeStory(s.id))} />
-            ))}
-          </section>
-        )}
+          );
+        })}
+
+        <section className={show('story') && (stories.length > 0 || topic === 'story') ? 'grid grid-cols-[minmax(0,1fr)] gap-4' : 'hidden'} aria-label="הסיפורים שלי">
+          <div className="no-print border-t border-foreground/80 pt-5">
+            <p className="label-mono">הסיפורים שלי</p>
+            <p className="mt-1 text-lg font-light">
+              {stories.length > 0
+                ? <>סיפורי השרשרת ששמרתם: <mark className="hl">כל סיפור גיליון A4 אחד</mark>, מוכן להורדה.</>
+                : <>עוד אין כאן סיפורים. בסוף משחק, ב"סיפור השרשרת", לוחצים <mark className="hl">שמירה ככתבה</mark>.</>}
+            </p>
+            <p className="label-mono mt-2">
+              {cloud === 'ok' && 'מסונכרן עם קוד השחקן: אותם סיפורים בטלפון ובמחשב.'}
+              {cloud === 'wait' && 'בודק מה שמור בענן…'}
+              {cloud === 'off' && 'אין חיבור לענן כרגע. הסיפורים שמורים במכשיר הזה, ויסונכרנו בכניסה הבאה.'}
+              {cloud === 'none' && <>שמור במכשיר הזה בלבד. כדי לראות את הסיפורים גם במכשיר אחר, <Link to="/scores" className="underline underline-offset-4">בוחרים כינוי בדף הלמידה</Link>.</>}
+            </p>
+            {stories.length === 0 && <Link to="/" className="btn btn-primary mt-4 inline-flex h-12 items-center px-6 text-base">למשחק</Link>}
+          </div>
+        </section>
       </div>
     </main>
   );
