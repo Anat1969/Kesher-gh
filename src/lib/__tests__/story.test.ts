@@ -79,3 +79,48 @@ describe('a chain story kept as an article', () => {
     expect(loadStories()).toEqual([]);
   });
 });
+
+import { afterEach, vi } from 'vitest';
+import { syncStories } from '../storyArticles';
+
+describe('saved stories follow the player to another device', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.unstubAllGlobals());
+  const base = { title: 'x', paragraphs: ['a'], closing: 'b', path: [0, 1], levels: ['p'], deepest: 'p', motif: null, by: 'game' };
+  const cloud = (rows: unknown[]) => {
+    const calls: { fn: string; body: Record<string, unknown> }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: { body: string }) => {
+      const fn = url.split('/').pop()!;
+      calls.push({ fn, body: JSON.parse(init.body) });
+      return { ok: true, json: async () => (fn === 'kesher_story_list' ? rows : true) };
+    }));
+    return calls;
+  };
+
+  it('does nothing without a player', async () => {
+    expect(await syncStories()).toBeNull();
+  });
+
+  it('pulls the cloud, sends what is new here, and drops what was removed elsewhere', async () => {
+    localStorage.setItem('kesher:player:v1', JSON.stringify({ id: 'i', key: 'k', name: 'ענת' }));
+    localStorage.setItem('kesher:stories:v1', JSON.stringify([
+      { ...base, id: 'local-new', at: '2026-12-03T00:00:00Z' },
+      { ...base, id: 'gone', at: '2026-12-02T00:00:00Z' },
+    ]));
+    localStorage.setItem('kesher:stories:synced:v1', JSON.stringify(['gone']));
+    const calls = cloud([{ ...base, id: 'remote', at: '2026-12-04T00:00:00Z' }, { broken: true }]);
+    const list = (await syncStories())!;
+    expect(list.map(s => s.id)).toEqual(['remote', 'local-new']);
+    expect(loadStories().map(s => s.id)).toEqual(['remote', 'local-new']);
+    expect(calls.filter(c => c.fn === 'kesher_story_save').map(c => (c.body.p_story as { id: string }).id)).toEqual(['local-new']);
+    expect(JSON.parse(localStorage.getItem('kesher:stories:synced:v1')!).sort()).toEqual(['local-new', 'remote']);
+  });
+
+  it('keeps the local list when the cloud does not answer', async () => {
+    localStorage.setItem('kesher:player:v1', JSON.stringify({ id: 'i', key: 'k', name: 'ענת' }));
+    localStorage.setItem('kesher:stories:v1', JSON.stringify([{ ...base, id: 'a', at: '2026-12-03T00:00:00Z' }]));
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
+    expect(await syncStories()).toBeNull();
+    expect(loadStories()).toHaveLength(1);
+  });
+});

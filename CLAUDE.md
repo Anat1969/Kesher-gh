@@ -135,6 +135,13 @@
   in localStorage (`src/lib/storyArticles.ts`, up to 12) under "הסיפורים שלי" on `/articles` (`/articles#story`). A long story may
   shrink to 50% to stay on one page. PDF file names stay ASCII (a Hebrew name was dropped by the browser). Each sheet prints itself
   (`data-printing`), so sheets need no numbered print rules.
+- Stories follow the player (17.12.2026, "בהתאם להמלצה"): saved stories sync with the player code. Table `kesher_stories`
+  (closed, max 12 per player) through RPCs `kesher_story_save` / `kesher_story_list` / `kesher_story_remove` (`src/lib/remote.ts`);
+  `syncStories` (`src/lib/storyArticles.ts`) runs when `/articles` opens: the cloud's list arrives, stories saved before there was a
+  player are sent, and a story removed on another device goes here too (ids the cloud held are kept in `kesher:stories:synced:v1`).
+  Fails soft; without a player the stories stay on the device and the page says so.
+- The PDF is always the wide layout (17.12.2026): the off-screen copy carries `.is-a4`, and `.article-sheet.is-a4 .sheet-*` rules
+  in `src/index.css` force two columns and the title block beside the lines, so a file saved from a phone equals one from a desktop.
 - Grids that hold long text need `grid-cols-[minmax(0,1fr)]`, or mobile scrolls sideways.
 
 ## תעודת DNA (03.11.2026)

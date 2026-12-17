@@ -5,7 +5,7 @@
  */
 
 const URL = 'https://ktqmwpbzcnzkhjskqisy.supabase.co/rest/v1/rpc/';
-/** Publishable (public) key: safe in the client, it can only call the three functions. */
+/** Publishable (public) key: safe in the client, it can only call the game's own functions. */
 const KEY = 'sb_publishable_IkreG7naPa1h-d4kGp1gpA_sLU4tg5q';
 const PLAYER_KEY = 'kesher:player:v1';
 const TIMEOUT_MS = 8000;
@@ -163,6 +163,22 @@ export async function fetchHistory(p: Pick<Player, 'id' | 'key'>): Promise<Remot
 export function adoptPlayer(p: Player): void {
   try { localStorage.setItem(PLAYER_KEY, JSON.stringify(p)); } catch { /* private mode */ }
 }
+
+// ── Saved chain stories, kept with the player so they follow to another device ──
+
+type Who = Pick<Player, 'id' | 'key'>;
+
+export const pushStory = (p: Who, story: { id: string }) =>
+  rpc<boolean>('kesher_story_save', { p_player: p.id, p_key: p.key, p_story: story });
+
+/** The player's saved stories, newest first. Null when offline or when the code is not known. */
+export async function fetchStories(p: Who): Promise<unknown[] | null> {
+  const rows = await rpc<unknown[] | null>('kesher_story_list', { p_player: p.id, p_key: p.key });
+  return Array.isArray(rows) ? rows : null;
+}
+
+export const deleteStory = (p: Who, id: string) =>
+  rpc<boolean>('kesher_story_remove', { p_player: p.id, p_key: p.key, p_id: id });
 
 // ── The literary rewrite of a chain's story ──
 

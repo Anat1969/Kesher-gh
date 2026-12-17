@@ -90,13 +90,13 @@ export default function ArticleSheet(p: ArticleProps) {
 
   return (
     <article ref={ref} className="article-sheet" data-sheet={p.no} aria-label={p.title}>
-      <div className="flex h-full flex-col border border-foreground/70 p-5 sm:p-8">
+      <div className="sheet-frame flex h-full flex-col border border-foreground/70 p-5 sm:p-8">
         <header className="flex items-baseline justify-between gap-4 border-b border-foreground/70 pb-3">
           <p className="label-mono">{topic.label} · גיליון <span className="num-mono">{pad2(p.no)}</span></p>
-          <p className="label-mono hidden sm:block">קֶשֶׁר · KESHER</p>
+          <p className="sheet-brand label-mono hidden sm:block">קֶשֶׁר · KESHER</p>
         </header>
 
-        <h2 className="mt-5 text-[2rem] font-thin leading-[1.1] sm:text-[2.6rem]">{p.title}</h2>
+        <h2 className="sheet-title mt-5 text-[2rem] font-thin leading-[1.1] sm:text-[2.6rem]">{p.title}</h2>
         <p className="mt-3 text-xl font-light"><Rich text={p.insight} /></p>
 
         <figure className="mt-6">
@@ -111,7 +111,7 @@ export default function ArticleSheet(p: ArticleProps) {
           </blockquote>
         )}
 
-        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-4 text-[0.95rem] leading-relaxed md:grid-cols-2">
+        <div className="sheet-body mt-6 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-4 text-[0.95rem] leading-relaxed md:grid-cols-2">
           {p.body.map((para, i) => (
             <p key={i}>
               {sentences(para).map((s, k) => <span key={k} className="block"><Rich text={s} /></span>)}
@@ -121,12 +121,12 @@ export default function ArticleSheet(p: ArticleProps) {
         {p.credit && <p className="label-mono mt-4">{p.credit}</p>}
 
         <div className="mt-auto pt-6">
-          <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="sheet-foot grid grid-cols-[minmax(0,1fr)] items-end gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
             <p className="text-lg font-extralight leading-snug">
               {p.lines.map((l, i) => <span key={i} className="block">{l}</span>)}
             </p>
             {/* Title block, as in the corner of a drawing sheet */}
-            <dl className="grid w-full grid-cols-[auto_minmax(0,1fr)] border border-foreground/70 text-xs sm:w-[260px]">
+            <dl className="sheet-block grid w-full grid-cols-[auto_minmax(0,1fr)] border border-foreground/70 text-xs sm:w-[260px]">
               <dt className="label-mono border-b border-l border-foreground/30 px-2 py-1">כתבה</dt>
               <dd className="truncate border-b border-foreground/30 px-2 py-1">{p.title}</dd>
               <dt className="label-mono border-b border-l border-foreground/30 px-2 py-1">נושא</dt>
