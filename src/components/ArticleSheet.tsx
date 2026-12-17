@@ -10,15 +10,22 @@ export interface ArticleProps {
   title: string;
   /** One line, up to about eight words, with **highlight**. */
   insight: string;
-  quote: { text: string; who: string; where: string };
+  /** Only from a source whose wording is certain; a sheet may go without one. */
+  quote?: { text: string; who: string; where: string };
   /** Paragraphs; each sentence is set on its own line. */
   body: string[];
   figure: ReactNode;
   figureCaption: string;
   /** Three short lines that close the sheet. */
   lines: [string, string, string];
-  /** Printing this sheet only. */
-  onPrint: () => void;
+  /** A small line under the body: who wrote the text and when. */
+  credit?: string;
+  fileName?: string;
+  /** How small the content may be set to fit the frame (default 70%). */
+  fitMin?: number;
+  /** Off where the sheet sits inside another page (the results screen). */
+  printable?: boolean;
+  onRemove?: () => void;
 }
 
 const sentences = (p: string) => p.split(/(?<=[.?!])\s+(?=\S)/);
@@ -37,7 +44,7 @@ export default function ArticleSheet(p: ArticleProps) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fit = () => fitSheet(el);
+    const fit = () => fitSheet(el, p.fitMin);
     fit();
     document.fonts?.ready.then(fit);
     const ro = new ResizeObserver(fit);
@@ -52,18 +59,33 @@ export default function ArticleSheet(p: ArticleProps) {
       window.removeEventListener('beforeprint', fit);
       window.removeEventListener('afterprint', fit);
     };
-  }, [p.title, p.body]);
+  }, [p.title, p.body, p.fitMin]);
 
   const download = async () => {
     if (!ref.current || saving === 'busy') return;
     setSaving('busy');
     try {
       const { downloadSheet } = await import('../lib/sheetPdf');
-      await downloadSheet(ref.current, `kesher-${pad2(p.no)}.pdf`);
+      await downloadSheet(ref.current, p.fileName ?? `kesher-${pad2(p.no)}.pdf`, p.fitMin);
       setSaving('idle');
     } catch {
       setSaving('error');
     }
+  };
+
+  /** Prints this sheet only: every other sheet is hidden for the print. */
+  const print = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.dataset.printing = '1';
+    document.body.dataset.printSheet = '1';
+    const done = () => {
+      delete el.dataset.printing;
+      delete document.body.dataset.printSheet;
+      window.removeEventListener('afterprint', done);
+    };
+    window.addEventListener('afterprint', done);
+    window.print();
   };
 
   return (
@@ -82,10 +104,12 @@ export default function ArticleSheet(p: ArticleProps) {
           <figcaption className="label-mono mt-2">{p.figureCaption}</figcaption>
         </figure>
 
-        <blockquote className="mt-6 border-r-2 border-foreground/70 pr-4">
-          <p className="text-xl font-extralight leading-snug">"{p.quote.text}"</p>
-          <footer className="mt-1 text-xs text-muted-foreground">{p.quote.who} · {p.quote.where}</footer>
-        </blockquote>
+        {p.quote && (
+          <blockquote className="mt-6 border-r-2 border-foreground/70 pr-4">
+            <p className="text-xl font-extralight leading-snug">"{p.quote.text}"</p>
+            <footer className="mt-1 text-xs text-muted-foreground">{p.quote.who} · {p.quote.where}</footer>
+          </blockquote>
+        )}
 
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-4 text-[0.95rem] leading-relaxed md:grid-cols-2">
           {p.body.map((para, i) => (
@@ -94,6 +118,7 @@ export default function ArticleSheet(p: ArticleProps) {
             </p>
           ))}
         </div>
+        {p.credit && <p className="label-mono mt-4">{p.credit}</p>}
 
         <div className="mt-auto pt-6">
           <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -114,7 +139,8 @@ export default function ArticleSheet(p: ArticleProps) {
             <button type="button" onClick={download} disabled={saving === 'busy'} className="btn btn-primary h-10 px-5 text-sm disabled:opacity-60">
               {saving === 'busy' ? 'מכין קובץ…' : 'הורדה כ-PDF'}
             </button>
-            <button type="button" onClick={p.onPrint} className="btn btn-ghost h-10 px-4 text-sm">הדפסה</button>
+            {p.printable !== false && <button type="button" onClick={print} className="btn btn-ghost h-10 px-4 text-sm">הדפסה</button>}
+            {p.onRemove && <button type="button" onClick={p.onRemove} className="btn btn-ghost h-10 px-4 text-sm">הסרה</button>}
             {saving === 'error' && <span className="label-mono">ההורדה נכשלה. אפשר להדפיס ולבחור "שמירה כ-PDF".</span>}
           </div>
         </div>

@@ -8,7 +8,7 @@ const A4_PX = 794;
  * A4 width, fitted into its frame, drawn by the browser itself (so Hebrew and the fonts stay
  * right), and placed on a single A4 page. The libraries load only when someone downloads.
  */
-export async function downloadSheet(sheet: HTMLElement, fileName: string) {
+export async function downloadSheet(sheet: HTMLElement, fileName: string, fitMin?: number) {
   const [{ toJpeg }, { jsPDF }] = await Promise.all([import('html-to-image'), import('jspdf')]);
 
   const stage = document.createElement('div');
@@ -22,7 +22,7 @@ export async function downloadSheet(sheet: HTMLElement, fileName: string) {
 
   try {
     await document.fonts?.ready;
-    fitSheet(copy);
+    fitSheet(copy, fitMin);
     const bg = getComputedStyle(document.body).backgroundColor || '#ffffff';
     const image = await toJpeg(copy, {
       quality: 0.92,

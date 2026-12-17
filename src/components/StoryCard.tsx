@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { levelColor } from '../game/gameItems';
 import type { Connection } from '../game/personality';
@@ -7,6 +8,8 @@ import { fetchLiteraryStory, type LiteraryStory } from '../lib/remote';
 import { plain } from '../lib/marker';
 import Glyph from './Glyph';
 import Rich from './Rich';
+import StorySheet from './StorySheet';
+import { saveStory, storyToArticle, type StoryArticle } from '../lib/storyArticles';
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -23,6 +26,8 @@ export default function StoryCard({ path, directConns }: { path: number[]; direc
   const [lit, setLit] = useState<Lit>({ state: 'idle' });
   const [speaking, setSpeaking] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState<{ article: StoryArticle; count: number } | null>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
   useEffect(() => () => { if (canSpeak) window.speechSynthesis.cancel(); }, [canSpeak]);
@@ -50,6 +55,16 @@ export default function StoryCard({ path, directConns }: { path: number[]; direc
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* blocked */ }
+  };
+
+  const showsLit = view === 'lit' && lit.state === 'ok';
+  const isSaved = !!saved && (saved.article.by !== 'game') === showsLit;
+  /** Keeps the story that is on the screen as an article: one A4 sheet, ready to download. */
+  const saveAsArticle = () => {
+    const article = storyToArticle(story, showsLit && lit.state === 'ok' ? lit.story : null, path, directConns);
+    const list = saveStory(article);
+    setSaved({ article, count: list.length });
+    requestAnimationFrame(() => sheetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   const literary = async () => {
@@ -119,8 +134,21 @@ export default function StoryCard({ path, directConns }: { path: number[]; direc
           {lit.state === 'loading' ? 'כותב…' : lit.state === 'ok' ? (view === 'lit' ? 'הסיפור מהקריאות' : 'הגרסה הספרותית') : 'כתיבה ספרותית'}
         </button>
         <button type="button" onClick={copy} className="btn btn-ghost h-11 px-5 text-sm">{copied ? 'הסיפור הועתק' : 'העתקת הסיפור'}</button>
+        <button type="button" onClick={saveAsArticle} disabled={isSaved} className="btn btn-primary h-11 px-5 text-sm disabled:opacity-60">
+          {isSaved ? 'נשמר ככתבה' : showsLit ? 'שמירת הגרסה הספרותית ככתבה' : 'שמירה ככתבה'}
+        </button>
       </div>
       {lit.state === 'error' && <p className="label-mono mt-2">הכתיבה הספרותית לא זמינה כרגע. הסיפור מהקריאות נשאר כאן.</p>}
+
+      {saved && (
+        <div ref={sheetRef} className="mt-8 scroll-mt-[calc(var(--bar-h)+1rem)]">
+          <p className="mb-3 text-base font-light">
+            <mark className="hl">הסיפור נשמר ככתבה</mark>, גיליון A4 אחד. ההורדה בתחתית הגיליון, והוא מחכה גם ב
+            <Link to="/articles#story" className="underline underline-offset-4">כתבות, "הסיפורים שלי"</Link>.
+          </p>
+          <StorySheet story={saved.article} no={1} of={saved.count} printable={false} />
+        </div>
+      )}
     </section>
   );
 }
